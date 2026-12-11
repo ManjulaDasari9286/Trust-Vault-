@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TrustVault — Zero-Trust Document Sharing</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">TV</span>
+          <div>
+            <strong>TrustVault</strong>
+            <span class="brand-sub">Server-Enforced Vault &amp; Tamper-Evident Audit</span>
+          </div>
+        </div>
+        <div id="topbar-user" class="topbar-user hidden">
+          <span id="user-badge" class="pill"></span>
+          <button id="logout-btn" class="btn btn-secondary btn-sm" type="button">Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- Auth View -->
+      <section id="auth-view" class="auth-shell">
+        <div class="card auth-card">
+          <div class="tabs" role="tablist">
+            <button id="tab-login" class="tab active" type="button">Log in</button>
+            <button id="tab-register" class="tab" type="button">Create account</button>
+          </div>
+
+          <form id="login-form" class="stack">
+            <h1>Sign in to your vault</h1>
+            <p class="muted">Sessions are stored server-side in HttpOnly cookies.</p>
+            <label class="field">
+              <span>Email</span>
+              <input id="login-email" type="email" autocomplete="email" required placeholder="alice@company.com" />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+            </label>
+            <button class="btn btn-primary" type="submit">Log in</button>
+          </form>
+
+          <form id="register-form" class="stack hidden">
+            <h1>Create a TrustVault account</h1>
+            <p class="muted">Uploaded files are private by default until explicitly shared.</p>
+            <label class="field">
+              <span>Full name</span>
+              <input id="reg-name" type="text" autocomplete="name" required minlength="2" maxlength="80" placeholder="Alice Rivera" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input id="reg-email" type="email" autocomplete="email" required placeholder="alice@company.com" />
+            </label>
+            <label class="field">
+              <span>Password (min 8 characters)</span>
+              <input id="reg-password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+            </label>
+            <button class="btn btn-primary" type="submit">Sign up</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Share Link Landing View -->
+      <section id="share-link-view" class="hidden">
+        <div class="card">
+          <div class="row-between">
+            <div>
+              <span class="pill">Direct Share Link</span>
+              <h2 id="share-link-title" style="margin-top: 8px;">Loading shared document...</h2>
+              <p id="share-link-meta" class="muted"></p>
+            </div>
+            <button id="back-to-vault-btn" class="btn btn-secondary btn-sm" type="button">Back to My Documents</button>
+          </div>
+          <div id="share-link-actions" class="row-gap" style="margin-top: 16px;"></div>
+          <div id="share-link-error" class="alert alert-error hidden" style="margin-top: 16px;"></div>
+        </div>
+      </section>
+
+      <!-- App Dashboard View -->
+      <section id="app-view" class="hidden">
+        <nav class="nav-pills" aria-label="Vault navigation">
+          <button id="nav-docs" class="nav-pill active" type="button">My Documents</button>
+          <button id="nav-audit" class="nav-pill" type="button">Audit Trail</button>
+        </nav>
+
+        <!-- Documents Tab -->
+        <div id="docs-panel" class="stack-lg">
+          <div class="card">
+            <h2>Upload confidential document</h2>
+            <p class="muted">Private by default. Only you can access it unless you explicitly grant access.</p>
+            <form id="upload-form" class="upload-grid">
+              <label class="field">
+                <span>Document title (optional)</span>
+                <input id="upload-title" type="text" maxlength="160" placeholder="Q4 Board Memo" />
+              </label>
+              <label class="field">
+                <span>File (max 15 MB)</span>
+                <input id="upload-file" type="file" required />
+              </label>
+              <div class="upload-submit">
+                <button class="btn btn-primary" type="submit">Upload privately</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <h2>Owned by me</h2>
+              <button id="refresh-docs-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+            </div>
+            <div id="owned-list" class="doc-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>Shared with me</h2>
+            <p class="muted">Permission levels (`view` vs `download`) and revocation are enforced server-side on every request.</p>
+            <div id="shared-list" class="doc-list"></div>
+          </div>
+        </div>
+
+        <!-- Audit Tab -->
+        <div id="audit-panel" class="stack-lg hidden">
+          <div class="card">
+            <div class="row-between">
+              <div>
+                <h2>Tamper-Evident Audit Trail</h2>
+                <p class="muted">Append-only hash-chained ledger. Owners see events for their documents; admins see the full vault log.</p>
+              </div>
+              <div class="row-gap">
+                <button id="verify-chain-btn" class="btn btn-secondary btn-sm" type="button">Verify Hash Chain</button>
+                <button id="refresh-audit-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+              </div>
+            </div>
+            <div id="chain-status" class="alert hidden" style="margin-top: 12px;"></div>
+            <div class="table-wrap" style="margin-top: 16px;">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Seq</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Document</th>
+                    <th>Details</th>
+                    <th>Entry Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Document Preview Modal -->
+      <dialog id="preview-modal" class="modal">
+        <div class="modal-head">
+          <div>
+            <strong id="preview-title">Preview</strong>
+            <div id="preview-subtitle" class="muted small"></div>
+          </div>
+          <button id="close-preview-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+        </div>
+        <div id="preview-body" class="preview-body"></div>
+      </dialog>
+
+      <!-- Share Manager Modal -->
+      <dialog id="share-modal" class="modal">
+        <div class="modal-head">
+          <div>
+            <strong id="share-modal-title">Manage Access</strong>
+            <div id="share-modal-subtitle" class="muted small"></div>
+          </div>
+          <button id="close-share-btn" class="btn btn-secondary btn-sm" type="button">Close</button>
+        </div>
+        <div class="stack">
+          <form id="share-form" class="share-form-grid">
+            <label class="field">
+              <span>Colleague email</span>
+              <input id="share-email" type="email" required placeholder="bob@company.com" />
+            </label>
+            <label class="field">
+              <span>Permission</span>
+              <select id="share-permission">
+                <option value="view">View only</option>
+                <option value="download">View &amp; Download</option>
+              </select>
+            </label>
+            <div class="upload-submit">
+              <button class="btn btn-primary" type="submit">Grant access</button>
+            </div>
+          </form>
+          <div id="new-share-link-box" class="alert alert-success hidden"></div>
+          <div>
+            <h3 style="margin-bottom: 8px;">Current &amp; Historical Shares</h3>
+            <div id="share-list" class="doc-list"></div>
+          </div>
+        </div>
+      </dialog>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
